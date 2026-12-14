@@ -227,6 +227,19 @@ select:not([hidden]):not([aria-hidden="true"]) option{background:#fff;color:#202
 #categoryDropdownMenu,#categoryMenuPanel,#hubCategoryMenuPanel,[role="listbox"]{border-radius:14px!important;border:1px solid rgba(120,150,190,.22)!important;backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%);box-shadow:0 16px 38px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.16)!important;overflow-x:hidden}
 @media(prefers-reduced-motion:reduce){select,#categoryDropdownTrigger,#categoryMenuToggle,#hubCategoryMenuToggle{transition:none!important}}
 </style>
+
+<style id="morse-guide-style">
+.morse-guide-search{width:100%;margin:8px 0 14px;padding:12px 14px;border:1px solid var(--glass-line);border-radius:14px;background:var(--input);color:var(--text);font:inherit}
+.morse-guide-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.morse-guide-tabs button.active{background:linear-gradient(120deg,var(--accent),var(--accent2))!important;color:#fff!important;border-color:transparent!important}
+.morse-guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}
+.morse-guide-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--glass-line);border-radius:14px;background:var(--panel2);min-width:0}
+.morse-guide-char{font-size:20px;font-weight:800;min-width:28px;text-align:center}
+.morse-guide-code{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Consolas,monospace;font-size:16px;font-weight:800;letter-spacing:2px;color:var(--accent);white-space:nowrap}
+.morse-guide-empty{padding:14px;border-radius:13px;background:var(--panel2);color:var(--muted);text-align:center}
+.morse-guide-note{margin-top:13px;padding:11px 13px;border-radius:13px;background:var(--panel2);border:1px solid var(--glass-line);font-size:12px;color:var(--muted)}
+</style>
+
 </head>
 <body>
 <header>
@@ -292,6 +305,23 @@ select:not([hidden]):not([aria-hidden="true"]) option{background:#fff;color:#202
 <button id="favoriteBtn">☆ افزودن به علاقه‌مندی‌ها</button>
 </div>
 <div class="status" id="status" aria-live="polite">یک روش انتخاب کن و متن رو وارد کن.</div>
+</section>
+
+
+<section class="panel" id="morseGuidePanel">
+<h2>📡 راهنمای خواندن کد مورس</h2>
+<p class="small">حرف یا عدد را پیدا کن و کد نقطه‌وخط آن را بخوان؛ می‌توانی خود کد مورس را هم جست‌وجو کنی.</p>
+<input class="morse-guide-search" id="morseGuideSearch" type="search" placeholder="جست‌وجوی حرف، عدد یا کد مورس؛ مثل ب یا -...">
+<div class="morse-guide-tabs" role="tablist" aria-label="دسته‌بندی جدول مورس">
+<button type="button" class="active" data-morse-guide="fa">حروف فارسی</button>
+<button type="button" data-morse-guide="en">حروف انگلیسی</button>
+<button type="button" data-morse-guide="num">اعداد</button>
+</div>
+<div class="morse-guide-grid" id="morseGuideGrid" aria-live="polite"></div>
+<div class="morse-guide-note">
+<strong>روش خواندن:</strong> نقطه (.) صدای کوتاه و خط (-) صدای بلند است. بین حروف فاصله و بین کلمه‌ها معمولاً از / استفاده می‌شود.
+<br><strong>نکته:</strong> بعضی کدهای فارسی با حروف انگلیسی یا یکدیگر مشترک‌اند؛ اگر فقط خود کد را داشته باشی، ممکن است بیش از یک معادل پیدا شود و باید از معنی جمله کمک بگیری.
+</div>
 </section>
 
 <section class="panel">
@@ -1074,6 +1104,64 @@ function chain() {
         $("chainResult").textContent = error.message || "خطا در تبدیل دومرحله‌ای";
     }
 }
+
+
+const morseGuideData = {
+  fa: [
+    ["ا",".-"],["ب","-..."],["پ",".--."],["ت","-"],["ث","-.-."],["ج",".---"],["چ","---."],["ح","...."],
+    ["خ","-..-"],["د","-.."],["ذ","..-"],["ر",".-."],["ز","--.."],["ژ","--."],["س","..."],["ش","----"],
+    ["ص",".-.-"],["ض","..-.."],["ط","..-"],["ظ","-.--"],["ع","---"],["غ","..--"],["ف","..-."],["ق","...---"],
+    ["ک","-.-"],["گ","--.-"],["ل",".-.."],["م","--"],["ن","-."],["و",".--"],["ه","."],["ی",".."]
+  ],
+  en: [
+    ["A",".-"],["B","-..."],["C","-.-."],["D","-.."],["E","."],["F","..-."],["G","--."],["H","...."],
+    ["I",".."],["J",".---"],["K","-.-"],["L",".-.."],["M","--"],["N","-."],["O","---"],["P",".--."],
+    ["Q","--.-"],["R",".-."],["S","..."],["T","-"],["U","..-"],["V","...-"],["W",".--"],["X","-..-"],
+    ["Y","-.--"],["Z","--.."]
+  ],
+  num: [
+    ["۰","-----"],["۱",".----"],["۲","..---"],["۳","...--"],["۴","....-"],
+    ["۵","....."],["۶","-...."],["۷","--..."],["۸","---.."],["۹","----."]
+  ]
+};
+let morseGuideCategory = "fa";
+function renderMorseGuide() {
+  const grid = $("morseGuideGrid");
+  const query = $("morseGuideSearch").value.trim().toLowerCase().replace(/·/g, ".").replace(/−/g, "-");
+  const rows = morseGuideData[morseGuideCategory].filter(([character, code]) =>
+    !query || character.toLowerCase() === query || code.includes(query) || character.toLowerCase().includes(query)
+  );
+  grid.replaceChildren();
+  if (!rows.length) {
+    const empty = document.createElement("div");
+    empty.className = "morse-guide-empty";
+    empty.textContent = "موردی با این عبارت پیدا نشد.";
+    grid.appendChild(empty);
+    return;
+  }
+  rows.forEach(([character, code]) => {
+    const item = document.createElement("div");
+    item.className = "morse-guide-item";
+    const char = document.createElement("span");
+    char.className = "morse-guide-char";
+    char.textContent = character;
+    const value = document.createElement("span");
+    value.className = "morse-guide-code";
+    value.textContent = code;
+    item.append(char, value);
+    grid.appendChild(item);
+  });
+}
+document.querySelectorAll("[data-morse-guide]").forEach(button => {
+  button.addEventListener("click", () => {
+    morseGuideCategory = button.dataset.morseGuide;
+    document.querySelectorAll("[data-morse-guide]").forEach(tab => tab.classList.toggle("active", tab === button));
+    renderMorseGuide();
+  });
+});
+$("morseGuideSearch").addEventListener("input", renderMorseGuide);
+renderMorseGuide();
+
 
 populateMethods();
 chooseMethod(selected);
